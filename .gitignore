@@ -1,0 +1,15 @@
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Editor / IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+
+# Per-machine Claude state
+.claude/settings.local.json
+hooks/logs/*.log

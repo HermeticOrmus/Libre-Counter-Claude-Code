@@ -1,0 +1,80 @@
+name: Bug report
+description: Something does not work the way the README says it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. The more reproducible the better — counter state lives in `localStorage`, so include the steps to reach the bad state from a fresh load if you can.
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser + version
+      placeholder: "Chrome 130, Firefox 135, etc."
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: "Pop!_OS 24.04, macOS 15.2, Windows 11, etc."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: launch
+    attributes:
+      label: How was it launched?
+      options:
+        - "Plain `xdg-open index.html`"
+        - "Chrome `--app=` (chromeless)"
+        - "From slate launcher"
+        - "Other / served via HTTP"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: view
+    attributes:
+      label: Which view was active?
+      options:
+        - List
+        - Focus
+        - Grid
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Clear localStorage (`localStorage.removeItem('slate.counter.v1')`)
+        2. Refresh
+        3. Press `n`, type "test", Enter
+        4. Press `Space` 3 times
+        5. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console output (optional)
+      render: text

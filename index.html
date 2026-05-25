@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Counter</title>
+<style>
+  :root {
+    --obsidian:   #0b0b0d;
+    --surface:    #111114;
+    --surface-2:  #1a1a1f;
+    --line:       #23232a;
+    --gold:       #d29e3d;
+    --gold-dim:   #8a6726;
+    --gold-ink:   #f3c560;
+    --copper:     #c87a3b;
+    --parchment:  #faf6f0;
+    --muted:      #6b6657;
+
+    --r: 4px;
+    --r-lg: 6px;
+    --u: 8px;
+    --line-w: 1px;
+    --line-w-bold: 1.5px;
+  }
+
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--obsidian); color: var(--parchment);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
+    overflow: hidden; user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+
+  body {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    transition: grid-template-columns .18s ease;
+  }
+  body.view-focus,
+  body.view-grid {
+    grid-template-columns: 0fr 1fr;
+  }
+  body.view-focus aside,
+  body.view-grid aside {
+    opacity: 0; pointer-events: none;
+    border-right: 0;
+  }
+
+  /* ──────── Sidebar ──────── */
+  aside {
+    background: var(--surface);
+    border-right: var(--line-w) solid var(--line);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    transition: opacity .12s ease;
+  }
+  aside header {
+    padding: calc(var(--u) * 2.5) calc(var(--u) * 2) calc(var(--u) * 1.5);
+    border-bottom: var(--line-w) solid var(--line);
+  }
+  aside header .title {
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--gold-dim); font-weight: 600;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .list { flex: 1 1 auto; overflow-y: auto; padding: var(--u) 0; }
+  .item {
+    display: flex; align-items: center; gap: calc(var(--u) * 1.25);
+    padding: calc(var(--u) * 1.25) calc(var(--u) * 2);
+    cursor: pointer; border-left: 2px solid transparent;
+  }
+  .item:hover { background: var(--surface-2); }
+  .item.active { background: var(--surface-2); border-left-color: var(--gold); }
+  .item .mark {
+    width: 14px; flex: 0 0 14px;
+    color: transparent;
+    font-size: 13px; text-align: center; line-height: 1;
+  }
+  .item.active .mark { color: var(--gold); }
+  .item .name {
+    flex: 1 1 auto;
+    font-size: 14px; color: var(--parchment);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .item.active .name { color: var(--gold-ink); }
+  .item .val {
+    font-size: 12px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .item.active .val { color: var(--gold); }
+  aside footer {
+    border-top: var(--line-w) solid var(--line);
+    padding: calc(var(--u) * 1.5) calc(var(--u) * 2);
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 10.5px; color: var(--muted); line-height: 1.9;
+  }
+  aside footer .row { display: flex; justify-content: space-between; gap: var(--u); }
+  aside footer .row span:last-child { color: var(--gold-dim); }
+
+  /* ──────── Main ──────── */
+  main {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: calc(var(--u) * 4);
+    position: relative;
+    gap: calc(var(--u) * 3);
+    overflow: hidden;
+  }
+  body.view-grid main {
+    padding: calc(var(--u) * 4);
+    /* `safe center` centers the group vertically when it fits and falls back
+       to top-aligned when it overflows (otherwise tall grids would clip
+       the topmost rows out of reach). */
+    justify-content: safe center;
+    align-items: center;
+    overflow: auto;
+  }
+
+  /* Notches indicator — focus view only. */
+  .notches {
+    position: absolute;
+    top: calc(var(--u) * 3);
+    left: 50%; transform: translateX(-50%);
+    display: none;
+    gap: calc(var(--u) * 0.75);
+    align-items: center;
+  }
+  body.view-focus .notches { display: flex; }
+  .notch {
+    width: 22px; height: 2px;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: background .1s, height .1s;
+  }
+  .notch:hover { background: var(--gold-dim); height: 3px; }
+  .notch.active { background: var(--gold); height: 3px; }
+  .notch-count {
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 10px; letter-spacing: .14em;
+    color: var(--gold-dim);
+    margin-left: calc(var(--u) * 1.25);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .name-block {
+    display: flex; flex-direction: column; align-items: center;
+    gap: calc(var(--u) * 1.25);
+  }
+  .name-large {
+    font-size: 14px; letter-spacing: .26em; text-transform: uppercase;
+    color: var(--gold); font-weight: 500;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .name-rule { width: 56px; height: 1px; background: var(--gold-dim); }
+
+  .number {
+    font-size: clamp(140px, 22vw, 280px);
+    font-weight: 300; line-height: 1;
+    color: var(--parchment);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    transition: color .14s ease, font-size .18s ease;
+  }
+  body.view-focus .number { font-size: clamp(200px, 34vw, 460px); }
+
+  .bump-up   { animation: pulseUp   .22s ease-out; }
+  .bump-down { animation: pulseDown .22s ease-out; }
+  @keyframes pulseUp {
+    0%   { color: var(--parchment); }
+    40%  { color: var(--gold-ink); text-shadow: 0 0 32px rgba(243, 197, 96, 0.35); }
+    100% { color: var(--parchment); text-shadow: none; }
+  }
+  @keyframes pulseDown {
+    0%   { color: var(--parchment); }
+    40%  { color: var(--copper);    text-shadow: 0 0 24px rgba(200, 122, 59, 0.28); }
+    100% { color: var(--parchment); text-shadow: none; }
+  }
+
+  .controls { display: flex; gap: var(--u); flex-wrap: wrap; justify-content: center; }
+  .btn {
+    background: var(--surface);
+    color: var(--gold);
+    border: var(--line-w-bold) solid var(--gold-dim);
+    border-radius: var(--r);
+    padding: 10px 16px;
+    font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    cursor: pointer;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    transition: color .08s, border-color .08s, background .08s;
+  }
+  .btn:hover { border-color: var(--gold); color: var(--gold-ink); background: var(--surface-2); }
+  .btn:active { background: var(--obsidian); }
+  .btn.danger { color: var(--copper); border-color: #6b401f; }
+  .btn.danger:hover { color: #e09a5e; border-color: var(--copper); }
+  .btn.glyph {
+    min-width: 40px; padding: 10px 0;
+    font-size: 18px; letter-spacing: 0;
+    text-transform: none;
+  }
+  .btn.glyph-sm {
+    min-width: 32px; padding: 6px 0;
+    font-size: 14px; letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .empty {
+    color: var(--muted); text-align: center;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 14px; letter-spacing: .08em; line-height: 2;
+  }
+  .empty .glyph-big { color: var(--gold-dim); font-size: 28px; display: block; margin-bottom: var(--u); }
+  .empty kbd {
+    display: inline-block; padding: 1px 8px;
+    background: var(--surface); border: 1px solid var(--gold-dim);
+    border-radius: var(--r); color: var(--gold);
+    font-family: inherit; font-size: 13px;
+  }
+
+  /* ──────── Grid view ──────── */
+  /* Column count capped at 3 — see renderGrid() in script. Wider screens
+     wrap to additional rows instead of stretching to more columns. Tiles
+     cap at 360px wide so 1- and 2-counter grids don't stretch absurdly
+     across a wide window. The grid centers within its parent. */
+  .grid {
+    display: grid;
+    gap: calc(var(--u) * 1.5);
+    justify-content: center;
+  }
+  .tile {
+    background: var(--surface);
+    border: var(--line-w-bold) solid var(--line);
+    border-radius: var(--r);
+    /* Tile padding + min-height scale with --tile-pad / --tile-min-h, both
+       set per-count in renderGrid() so fewer counters get bigger tiles. */
+    padding: var(--tile-pad, calc(var(--u) * 2.5)) calc(var(--u) * 2);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    gap: calc(var(--u) * 1.5);
+    cursor: pointer;
+    min-height: var(--tile-min-h, 160px);
+    transition: border-color .1s, background .1s;
+  }
+  .tile:hover { border-color: var(--gold-dim); }
+  .tile.active {
+    border-color: var(--gold);
+    background: var(--surface-2);
+  }
+  .tile-head {
+    display: flex; align-items: center; gap: var(--u);
+    width: 100%; justify-content: center;
+  }
+  .tile-mark {
+    color: transparent;
+    font-size: 11px; line-height: 1;
+  }
+  .tile.active .tile-mark { color: var(--gold); }
+  .tile-name {
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--gold-dim);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: 100%;
+  }
+  .tile.active .tile-name { color: var(--gold); }
+  .tile-num {
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+    /* --tile-num-size set per-count in renderGrid(); fewer counters → larger
+       number. Floor at 48px for narrow windows. */
+    font-size: max(48px, var(--tile-num-size, 88px));
+    font-weight: 300; line-height: 1;
+    color: var(--parchment);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    transition: color .14s ease, font-size .18s ease;
+  }
+  .tile-controls {
+    display: flex; gap: calc(var(--u) * 0.75);
+  }
+
+  /* ──────── Modal ──────── */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, .72);
+    display: none; align-items: center; justify-content: center;
+    z-index: 10;
+    backdrop-filter: blur(1px);
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: var(--line-w-bold) solid var(--gold-dim);
+    border-radius: var(--r-lg);
+    padding: calc(var(--u) * 2.5);
+    min-width: 320px;
+  }
+  .modal h3 {
+    margin: 0 0 calc(var(--u) * 1.5);
+    color: var(--gold);
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    font-weight: 600;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .modal input {
+    width: 100%; box-sizing: border-box;
+    background: var(--obsidian); color: var(--parchment);
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--r);
+    padding: 10px 12px; font-size: 16px;
+    font-family: "Cascadia Mono", ui-monospace, monospace;
+  }
+  .modal input:focus { outline: none; border-color: var(--gold); }
+  .modal-actions {
+    margin-top: calc(var(--u) * 1.75);
+    display: flex; gap: var(--u); justify-content: flex-end;
+  }
+
+  body::before {
+    content: ""; position: fixed; inset: 0 0 auto 0; height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold-dim) 30%, var(--gold-dim) 70%, transparent);
+    opacity: .35; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <header><div class="title">Counters</div></header>
+  <div class="list" id="list"></div>
+  <footer>
+    <div class="row"><span>up · down</span><span>+ −</span></div>
+    <div class="row"><span>by 10</span><span>shift +/−</span></div>
+    <div class="row"><span>switch</span><span>tab · j k</span></div>
+    <div class="row"><span>view</span><span>v</span></div>
+    <div class="row"><span>new</span><span>n</span></div>
+    <div class="row"><span>rename</span><span>r</span></div>
+    <div class="row"><span>reset</span><span>0</span></div>
+    <div class="row"><span>delete</span><span>del</span></div>
+  </footer>
+</aside>
+
+<main id="main"></main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle">New counter</h3>
+    <input id="modalInput" type="text" autocomplete="off" spellcheck="false" maxlength="40">
+    <div class="modal-actions">
+      <button class="btn" id="modalCancel">Cancel</button>
+      <button class="btn" id="modalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'slate.counter.v1';
+const SUN_MARK = '☉';
+
+// View cycle — destination labels match the convention (button shows where
+// tapping takes you, not where you are).
+const VIEW_CYCLE = { list: 'focus', focus: 'grid', grid: 'list' };
+const VIEW_LABEL = { list: 'Focus', focus: 'Grid', grid: 'List' };
+
+let state = load() || {
+  counters: [{ id: cryptoId(), name: 'tally', value: 0 }],
+  activeId: null,
+  view: 'list',
+};
+if (!state.view) state.view = 'list';
+if (!['list', 'focus', 'grid'].includes(state.view)) state.view = 'list';
+if (!state.activeId && state.counters.length) state.activeId = state.counters[0].id;
+
+function cryptoId() { return Math.random().toString(36).slice(2, 10); }
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function active()    { return state.counters.find(c => c.id === state.activeId); }
+function activeIdx() { return state.counters.findIndex(c => c.id === state.activeId); }
+function counterById(id) { return state.counters.find(c => c.id === id); }
+
+function applyView() {
+  document.body.classList.remove('view-list', 'view-focus', 'view-grid');
+  document.body.classList.add('view-' + state.view);
+}
+
+function toggleView() {
+  state.view = VIEW_CYCLE[state.view] || 'list';
+  save(); render();
+}
+
+function render() {
+  applyView();
+  renderSidebar();
+
+  const main = document.getElementById('main');
+  if (state.counters.length === 0) {
+    main.innerHTML = `
+      <div class="empty">
+        <span class="glyph-big">${SUN_MARK}</span>
+        no counters yet<br>
+        press <kbd>n</kbd> to create one
+      </div>`;
+    return;
+  }
+
+  if (state.view === 'grid') {
+    renderGrid(main);
+  } else {
+    renderSingle(main);  // list + focus share the same single-counter canvas
+  }
+}
+
+function renderSidebar() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  for (const c of state.counters) {
+    const el = document.createElement('div');
+    el.className = 'item' + (c.id === state.activeId ? ' active' : '');
+    el.dataset.id = c.id;
+    el.innerHTML = `<span class="mark">${SUN_MARK}</span><span class="name"></span><span class="val mono"></span>`;
+    el.querySelector('.name').textContent = c.name;
+    el.querySelector('.val').textContent  = c.value;
+    el.onclick = () => { state.activeId = c.id; save(); render(); };
+    list.appendChild(el);
+  }
+}
+
+function renderSingle(main) {
+  const cur = active();
+  if (!cur) return;
+  const viewLabel = VIEW_LABEL[state.view];
+  main.innerHTML = `
+    <div class="notches" id="notches"></div>
+    <div class="name-block">
+      <div class="name-large"></div>
+      <div class="name-rule"></div>
+    </div>
+    <div class="number mono" id="number">${cur.value}</div>
+    <div class="controls">
+      <button class="btn glyph" id="dec">−</button>
+      <button class="btn glyph" id="inc">+</button>
+      <button class="btn" id="view">${viewLabel}</button>
+      <button class="btn" id="rename">Rename</button>
+      <button class="btn" id="reset">Reset</button>
+      <button class="btn danger" id="del">Delete</button>
+    </div>
+  `;
+  main.querySelector('.name-large').textContent = cur.name;
+  document.getElementById('inc').onclick    = () => bumpById(cur.id, +1);
+  document.getElementById('dec').onclick    = () => bumpById(cur.id, -1);
+  document.getElementById('view').onclick   = () => toggleView();
+  document.getElementById('reset').onclick  = () => resetActive();
+  document.getElementById('rename').onclick = () => promptName('rename');
+  document.getElementById('del').onclick    = () => deleteActive();
+  renderNotches();
+}
+
+function renderNotches() {
+  const wrap = document.getElementById('notches');
+  if (!wrap || state.view !== 'focus' || state.counters.length === 0) return;
+  for (const c of state.counters) {
+    const n = document.createElement('span');
+    n.className = 'notch' + (c.id === state.activeId ? ' active' : '');
+    n.title = c.name;
+    n.onclick = () => { state.activeId = c.id; save(); render(); };
+    wrap.appendChild(n);
+  }
+  if (state.counters.length > 1) {
+    const count = document.createElement('span');
+    count.className = 'notch-count';
+    count.textContent = `${activeIdx() + 1} / ${state.counters.length}`;
+    wrap.appendChild(count);
+  }
+}
+
+function renderGrid(main) {
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  // Max 3 columns; rows wrap downward past that. Tile size scales inversely
+  // with column count — 1 counter gets a hero tile, 2 are paired and large,
+  // 3+ settle into a denser row. Lookup table indexed by `cols - 1`.
+  const cols = Math.min(state.counters.length, 3);
+  const TILE_MAX_W = [560, 440, 360][cols - 1];
+  const TILE_NUM   = [156, 116,  88][cols - 1];
+  const TILE_PAD   = [40,   32,  24][cols - 1];
+  const TILE_MIN_H = [280, 220, 160][cols - 1];
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(240px, ${TILE_MAX_W}px))`;
+  grid.style.setProperty('--tile-num-size', `${TILE_NUM}px`);
+  grid.style.setProperty('--tile-pad',      `${TILE_PAD}px`);
+  grid.style.setProperty('--tile-min-h',    `${TILE_MIN_H}px`);
+  for (const c of state.counters) {
+    const tile = document.createElement('div');
+    tile.className = 'tile' + (c.id === state.activeId ? ' active' : '');
+    tile.dataset.id = c.id;
+    tile.innerHTML = `
+      <div class="tile-head">
+        <span class="tile-mark">${SUN_MARK}</span>
+        <span class="tile-name"></span>
+      </div>
+      <div class="tile-num mono">${c.value}</div>
+      <div class="tile-controls">
+        <button class="btn glyph-sm tile-dec">−</button>
+        <button class="btn glyph-sm tile-inc">+</button>
+      </div>
+    `;
+    tile.querySelector('.tile-name').textContent = c.name;
+    tile.onclick = (e) => {
+      // Tile click activates; button clicks bubble through stopPropagation
+      if (state.activeId !== c.id) {
+        state.activeId = c.id; save(); render();
+      }
+    };
+    tile.querySelector('.tile-inc').onclick = (e) => { e.stopPropagation(); bumpById(c.id, +1); };
+    tile.querySelector('.tile-dec').onclick = (e) => { e.stopPropagation(); bumpById(c.id, -1); };
+    grid.appendChild(tile);
+  }
+
+  // Below the grid, a compact action row — view toggle + new
+  const actions = document.createElement('div');
+  actions.className = 'controls';
+  actions.style.marginTop = 'calc(var(--u) * 2)';
+  actions.style.justifyContent = 'flex-end';
+  actions.innerHTML = `
+    <button class="btn" id="new">New</button>
+    <button class="btn" id="view">${VIEW_LABEL[state.view]}</button>
+  `;
+  actions.querySelector('#view').onclick = () => toggleView();
+  actions.querySelector('#new').onclick  = () => newCounter();
+
+  main.innerHTML = '';
+  main.appendChild(grid);
+  main.appendChild(actions);
+}
+
+function bumpById(id, delta) {
+  const c = counterById(id); if (!c) return;
+  c.value += delta;
+  save();
+  // Refresh every visible representation of this counter (sidebar, main
+  // number, tile) so the user sees state-truth across all views at once.
+  document.querySelectorAll(`.item[data-id="${id}"] .val`).forEach(el => el.textContent = c.value);
+  const num = (id === state.activeId) ? document.getElementById('number') : null;
+  if (num) { num.textContent = c.value; pulse(num, delta); }
+  document.querySelectorAll(`.tile[data-id="${id}"] .tile-num`).forEach(el => {
+    el.textContent = c.value; pulse(el, delta);
+  });
+}
+
+function pulse(el, delta) {
+  el.classList.remove('bump-up', 'bump-down');
+  void el.offsetWidth;
+  el.classList.add(delta > 0 ? 'bump-up' : 'bump-down');
+}
+
+function resetActive() {
+  const cur = active(); if (!cur) return;
+  cur.value = 0; save(); render();
+}
+
+function switchCounter(delta) {
+  if (!state.counters.length) return;
+  let i = activeIdx();
+  i = (i + delta + state.counters.length) % state.counters.length;
+  state.activeId = state.counters[i].id;
+  save(); render();
+}
+
+function newCounter() { promptName('new'); }
+
+function deleteActive() {
+  const cur = active(); if (!cur) return;
+  if (!confirm(`Delete "${cur.name}"?`)) return;
+  const i = activeIdx();
+  state.counters.splice(i, 1);
+  state.activeId = state.counters[Math.min(i, state.counters.length - 1)]?.id || null;
+  save(); render();
+}
+
+let modalMode = null;
+function promptName(mode) {
+  modalMode = mode;
+  const bg = document.getElementById('modalBg');
+  document.getElementById('modalTitle').textContent = mode === 'new' ? 'New counter' : 'Rename counter';
+  const input = document.getElementById('modalInput');
+  input.value = mode === 'rename' ? (active()?.name || '') : '';
+  bg.classList.add('open');
+  input.focus(); input.select();
+}
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('open');
+  modalMode = null;
+}
+function commitModal() {
+  const name = document.getElementById('modalInput').value.trim();
+  if (!name) { closeModal(); return; }
+  if (modalMode === 'new') {
+    const c = { id: cryptoId(), name, value: 0 };
+    state.counters.push(c);
+    state.activeId = c.id;
+  } else if (modalMode === 'rename') {
+    const cur = active(); if (cur) cur.name = name;
+  }
+  save(); closeModal(); render();
+}
+document.getElementById('modalOk').onclick     = commitModal;
+document.getElementById('modalCancel').onclick = closeModal;
+document.getElementById('modalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter')  { e.preventDefault(); commitModal(); }
+  if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+  e.stopPropagation();
+});
+
+window.addEventListener('keydown', e => {
+  if (modalMode) return;
+  if (e.target.tagName === 'INPUT') return;
+  const step = e.shiftKey ? 10 : 1;
+  switch (e.key) {
+    case ' ':
+    case '+':
+    case '=':
+    case 'ArrowUp':
+    case 'j': e.preventDefault(); bumpById(state.activeId, +step); break;
+    case '-':
+    case 'ArrowDown':
+    case 'k': e.preventDefault(); bumpById(state.activeId, -step); break;
+    case 'ArrowRight':
+    case 'Tab':
+    case 'l': e.preventDefault(); switchCounter(+1); break;
+    case 'ArrowLeft':
+    case 'h': e.preventDefault(); switchCounter(-1); break;
+    case 'v': e.preventDefault(); toggleView();        break;
+    case 'n': e.preventDefault(); newCounter();        break;
+    case 'r': e.preventDefault(); promptName('rename'); break;
+    case '0': e.preventDefault(); resetActive();        break;
+    case 'Delete':
+    case 'Backspace': e.preventDefault(); deleteActive(); break;
+  }
+});
+
+render();
+</script>
+</body>
+</html>

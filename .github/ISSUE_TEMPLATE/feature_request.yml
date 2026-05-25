@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a feature, view mode, or workflow
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before opening, please confirm the feature fits the project constraints: single file, no dependencies, no remote assets, Ormus visual system compliance. If it doesn't, this is probably a separate project.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: One paragraph on the user need. Avoid prescribing the solution here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What you imagine the UX or behavior would look like. Mention which view modes are affected.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - "Small (a few lines, no visual system implications)"
+        - "Medium (new keybind, new tile state, or single new feature flag)"
+        - "Large (new view mode, new persistence shape, or visual system extension)"
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Have you considered doing this in a separate tool, or by extending the visual system memory file instead?

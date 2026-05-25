@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussions
+    url: https://github.com/HermeticOrmus/Libre-Counter-Claude-Code/discussions
+    about: Open-ended ideas, questions about the visual system, or design conversations
